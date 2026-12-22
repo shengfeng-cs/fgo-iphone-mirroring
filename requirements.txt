@@ -1,0 +1,4 @@
+opencv-python>=4.9
+numpy
+pyobjc-framework-Quartz
+pyobjc-framework-Cocoa

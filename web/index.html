@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FGO 自动刷本</title>
+<meta name="claude:search" content="本地网页控制台，用来在 Mac 上通过 iPhone 镜像自动刷 Fate/Grand Order 关卡。可以看手机实时画面、开始和停止刷本、编辑每一波的作业和选卡策略、截取识别模板、校准按钮位置。深蓝色顶栏配白色卡片，像游戏里迦勒底的界面。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#ffffff, #0a1120);
+    --card: light-dark(#ffffff, #111a2c);
+    --soft: light-dark(#f2f5fb, #17223a);
+    --ink: light-dark(#121826, #e9edf6);
+    --muted: light-dark(#5d6679, #9aa6bf);
+    --line: light-dark(#e1e6f0, #23314f);
+    --blue: light-dark(#2453c4, #6f95ff);
+    --blue-ink: light-dark(#ffffff, #0a1120);
+    --blue-soft: light-dark(#e8eefc, #1b2a4f);
+    --band-a: light-dark(#163a96, #0c2466);
+    --band-b: light-dark(#2b5fd3, #16398f);
+    --gold: light-dark(#b88a1e, #e5b84a);
+    --gold-soft: light-dark(#fbf3df, #2f2614);
+    --ok: light-dark(#1d7f45, #5fd38a);
+    --ok-soft: light-dark(#e2f4e9, #12301f);
+    --warn: light-dark(#b25d00, #ffb057);
+    --warn-soft: light-dark(#fff1dc, #352510);
+    --bad: light-dark(#c8291f, #ff7a70);
+    --bad-soft: light-dark(#fde7e5, #3a1716);
+    --shadow: light-dark(0 1px 2px rgba(18, 30, 60, .05), 0 0 0 transparent), light-dark(0 6px 20px rgba(18, 30, 60, .06), 0 0 0 transparent);
+    --r: 14px;
+    --serif: "Noto Serif SC", "Songti SC", "STSong", serif;
+    --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  :root[data-theme=light] { color-scheme: light; }
+  :root[data-theme=dark] { color-scheme: dark; }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--sans); overflow-x: clip; }
+  button, input, select { font: inherit; color: inherit; }
+  h1, h2, h3 { margin: 0; font-weight: 600; }
+  h2 { font-size: 16px; }
+  code, .mono { font-family: var(--mono); font-size: 12px; }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+  /* ---------- 顶栏：迦勒底蓝 ---------- */
+  .top { position: sticky; top: 0; z-index: 10; color: #fff;
+    background: linear-gradient(115deg, var(--band-a), var(--band-b)); box-shadow: 0 2px 14px rgba(10, 30, 90, .25); }
+  .top-inner { max-width: 1320px; margin: 0 auto; padding: 14px max(20px, 3vw) 0; }
+  .top-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 12px; margin-right: auto; }
+  .brand svg { width: 42px; height: 42px; flex: none; }
+  .brand h1 { font-family: var(--serif); font-size: 22px; line-height: 1.1; letter-spacing: .5px; }
+  .brand p { margin: 2px 0 0; font-size: 12px; color: rgba(255, 255, 255, .72); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px;
+    background: rgba(255, 255, 255, .12); color: rgba(255, 255, 255, .9); white-space: nowrap; }
+  .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #9fb3e6; }
+  .chip.ok::before { background: #6ee7a0; }
+  .chip.warn::before { background: #ffc56b; }
+  .chip.bad::before { background: #ff8a80; }
+  .pill { padding: 6px 14px; border-radius: 999px; font-weight: 600; font-size: 13px; background: rgba(255, 255, 255, .16); }
+  .pill.running { background: #fff; color: var(--band-a); }
+  .pill.running::before { content: "● "; color: #1f9d55; animation: blink 1.2s infinite; }
+  .pill.done { background: #6ee7a0; color: #0b3a1f; }
+  .pill.error { background: #ff8a80; color: #4a0d08; }
+  @keyframes blink { 50% { opacity: .25; } }
+  .tabs { display: flex; gap: 2px; margin-top: 12px; overflow-x: auto; }
+  .tabs button { border: 0; background: none; padding: 11px 16px 12px; cursor: pointer; color: rgba(255, 255, 255, .7);
+    border-bottom: 3px solid transparent; font-weight: 600; font-size: 14px; flex: none; }
+  .tabs button:hover { color: #fff; }
+  .tabs button.active { color: #fff; border-bottom-color: #f2c94c; }
+  .tabs .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #f2c94c; margin-left: 6px; vertical-align: middle; }
+
+  /* ---------- 布局 ---------- */
+  main { max-width: 1320px; margin: 0 auto; padding: 22px max(16px, 3vw) 100px; }
+  .tab { display: none; }
+  .tab.active { display: block; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; align-items: start; }
+  @media (max-width: 1020px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  .stack { display: grid; gap: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); }
+  .card-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .card-head .grow { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .card-body { padding: 16px 18px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  .hint { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+
+  /* ---------- 控件 ---------- */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; min-height: 36px;
+    border-radius: 10px; border: 1px solid var(--line); background: var(--card); cursor: pointer; font-weight: 600; white-space: nowrap; }
+  .btn:hover:not(:disabled) { background: var(--soft); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn.primary { background: var(--blue); border-color: var(--blue); color: var(--blue-ink); }
+  .btn.primary:hover:not(:disabled) { background: var(--blue); filter: brightness(1.08); }
+  .btn.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+  .btn.danger:hover:not(:disabled) { background: var(--bad); filter: brightness(1.08); }
+  .btn.ghost { border-color: transparent; background: none; color: var(--muted); }
+  .btn.ghost:hover:not(:disabled) { color: var(--ink); background: var(--soft); }
+  .btn.sm { padding: 5px 10px; min-height: 30px; font-size: 13px; border-radius: 8px; }
+  .btn.big { padding: 13px 18px; min-height: 52px; font-size: 17px; width: 100%; border-radius: 12px; }
+  .field { display: grid; gap: 6px; }
+  .field > label { font-size: 13px; color: var(--muted); }
+  input[type=number], input[type=text], select { width: 100%; padding: 9px 11px; min-height: 40px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--card); font-size: 16px; }
+  input:focus, select:focus { outline: 2px solid var(--blue-soft); border-color: var(--blue); }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .row > .field { flex: 1 1 140px; }
+  .check { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; user-select: none; }
+  .check input { width: 18px; height: 18px; accent-color: var(--blue); }
+  .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card); }
+  .seg button { border: 0; background: none; padding: 7px 12px; min-height: 36px; cursor: pointer; color: var(--muted); font-weight: 500; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: var(--blue); color: var(--blue-ink); font-weight: 600; }
+  .toggles { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tog { position: relative; min-width: 52px; min-height: 38px; padding: 6px 12px; border-radius: 10px; border: 1px dashed var(--line);
+    background: none; cursor: pointer; color: var(--muted); font-weight: 600; }
+  .tog.on { border-style: solid; border-color: var(--blue); background: var(--blue-soft); color: var(--blue); }
+  .tog .ord { position: absolute; top: -8px; right: -8px; width: 20px; height: 20px; border-radius: 50%;
+    background: var(--blue); color: #fff; font-size: 11px; display: grid; place-items: center; }
+  .tog.np.on { border-color: var(--gold); color: var(--gold); background: var(--gold-soft); }
+  .tog.np .ord { background: var(--gold); }
+
+  /* ---------- 画面 ---------- */
+  .screen-wrap { position: relative; padding: 14px; display: grid; place-items: center; min-height: 240px; }
+  canvas.screen { display: block; border-radius: 10px; max-width: 100%; touch-action: none; }
+  .screen-empty { color: var(--muted); text-align: center; padding: 40px 10px; }
+  .screen-tag { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--soft); color: var(--muted); font-weight: 600; }
+  .screen-tag.hit { background: var(--ok-soft); color: var(--ok); }
+
+  /* ---------- 运行页 ---------- */
+  .stage { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); gap: 18px; align-items: start; }
+  @media (max-width: 1020px) { .stage { grid-template-columns: minmax(0, 1fr); } }
+  .phone { position: relative; border-radius: 26px; padding: 14px 16px 16px; color: #dfe6f7;
+    background: linear-gradient(160deg, #1b2a52, #0d1530); box-shadow: 0 18px 40px rgba(12, 24, 60, .28); }
+  .phone-bar { display: flex; align-items: center; gap: 10px; margin: 0 4px 10px; font-size: 13px; }
+  .phone-bar .live { margin-left: auto; color: #b9c5e6; }
+  .phone-bar .check input { accent-color: #f2c94c; }
+  .phone .screen-wrap { padding: 0; min-height: 160px; }
+  .phone canvas.screen { border-radius: 16px; }
+  .phone .screen-empty { color: #9fb0d8; }
+  .phone .screen-tag { background: rgba(255, 255, 255, .1); color: #dfe6f7; }
+  .phone .screen-tag.hit { background: #2c7a4b; color: #eafff2; }
+  .control { display: grid; gap: 16px; align-content: start; padding: 20px; }
+  .progress-k { font-size: 13px; color: var(--muted); }
+  .progress-v { font-family: var(--serif); font-size: 52px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .progress-v small { font-family: var(--sans); font-size: 20px; color: var(--muted); font-weight: 500; }
+  .progress-bar { height: 8px; border-radius: 99px; background: var(--soft); overflow: hidden; }
+  .progress-bar > div { height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--gold), #f2c94c); transition: width .4s; }
+  .target { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 10px 14px;
+    border-radius: 12px; background: var(--soft); font-size: 14px; }
+  .target .k { font-size: 12px; color: var(--muted); grid-column: 1; }
+  .target b { font-weight: 600; grid-column: 1; }
+  .target .btn { grid-column: 2; grid-row: 1 / span 2; }
+  .checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+  .checklist li { display: flex; align-items: center; gap: 9px; font-size: 14px; }
+  .checklist .mark { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700;
+    background: var(--bad-soft); color: var(--bad); flex: none; }
+  .checklist li.ok .mark { background: var(--ok-soft); color: var(--ok); }
+  .checklist a { color: var(--blue); cursor: pointer; margin-left: auto; font-size: 13px; text-decoration: none; font-weight: 600; }
+  .figures { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 2px solid var(--ink); }
+  @media (max-width: 760px) { .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 761px) { .figures.four { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .loot { cursor: default; }
+  .loot img { width: 44px; height: 48px; object-fit: cover; border-radius: 6px; flex: none; }
+  .loot input { min-height: 34px; padding: 5px 9px; font-size: 15px; flex: 1 1 120px; border-color: transparent; background: none; }
+  .loot input:hover { border-color: var(--line); }
+  .loot .num { width: 74px; text-align: right; flex: none; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .loot .num small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
+  .empty { padding: 26px 18px; color: var(--muted); font-size: 14px; }
+  .sup-face { width: 52px; height: 42px; object-fit: cover; object-position: 50% 75%; border-radius: 6px; flex: none; }
+  .sup-pick { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: var(--blue-soft); }
+  .sup-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .sup-row input { flex: 1 1 120px; width: auto; }
+  .sup-row input { min-height: 34px; padding: 5px 9px; }
+  .fig { padding: 14px 16px 12px 0; border-bottom: 1px solid var(--line); }
+  .fig .k { font-size: 13px; color: var(--muted); }
+  .fig .v { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.3px; }
+  .fig .v small { font-size: 14px; color: var(--muted); font-weight: 500; }
+  .runs-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin-top: 18px; }
+  .bars { display: flex; align-items: flex-end; gap: 4px; height: 96px; padding-top: 6px; }
+  .bars .bar { flex: 1; max-width: 22px; background: var(--blue); border-radius: 4px 4px 0 0; min-height: 4px; }
+  .bars .bar:last-child { background: var(--gold); }
+  .bars-empty { color: var(--muted); font-size: 13px; align-self: center; }
+  .result { padding: 10px 12px; border-radius: 10px; font-size: 14px; background: var(--soft); }
+  .result.done { background: var(--ok-soft); color: var(--ok); }
+  .result.error { background: var(--bad-soft); color: var(--bad); }
+  .log { margin: 0; height: 320px; overflow: auto; padding: 12px 18px; font: 12.5px/1.75 var(--mono); white-space: pre-wrap; }
+  .log div { padding-left: 10px; border-left: 2px solid transparent; }
+  .log .warn { color: var(--warn); border-left-color: var(--warn); }
+  .log .end { color: var(--blue); font-weight: 700; border-left-color: var(--blue); }
+  .log .start { color: var(--ok); font-weight: 700; border-left-color: var(--ok); }
+  .log .act { color: var(--muted); }
+
+  /* ---------- 战斗配置 ---------- */
+  .turns { display: grid; gap: 14px; }
+  .turn .card-head h3 { font-family: var(--serif); font-size: 17px; }
+  .turn .summary { font-size: 13px; color: var(--muted); }
+  .turn-grid { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 14px 16px; align-items: start; }
+  @media (max-width: 560px) { .turn-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; } }
+  .turn-grid > .lbl { font-size: 13px; color: var(--muted); padding-top: 8px; font-weight: 600; }
+  .skills { display: grid; gap: 8px; }
+  .skill-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .skill-row select { width: auto; padding: 6px 8px; min-height: 36px; font-size: 14px; }
+  .apple-list { display: grid; gap: 8px; }
+  .apple { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; }
+  .apple .dot { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+  .apple.off { opacity: .5; }
+  .apple .grow { margin-left: auto; display: flex; gap: 2px; }
+  .params { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .savebar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; color: #fff;
+    background: linear-gradient(115deg, var(--band-a), var(--band-b)); transform: translateY(110%); transition: transform .2s; }
+  .savebar.show { transform: none; }
+  .savebar-inner { max-width: 1320px; margin: 0 auto; padding: 12px max(16px, 3vw); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .savebar .muted { color: rgba(255, 255, 255, .75); }
+  .savebar .btn { border-color: rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .12); color: #fff; }
+  .savebar .btn.primary { background: #fff; color: var(--band-a); border-color: #fff; }
+
+  /* ---------- 列表 ---------- */
+  .list { display: grid; }
+  .item { display: flex; gap: 12px; align-items: center; padding: 11px 18px; border-top: 1px solid var(--line); cursor: pointer; }
+  .item:first-child { border-top: 0; }
+  .item:hover { background: var(--soft); }
+  .item.sel { background: var(--blue-soft); }
+  .thumb { width: 76px; height: 42px; flex: none; border-radius: 8px; border: 1px dashed var(--line); display: grid; place-items: center;
+    overflow: hidden; color: var(--muted); font-size: 11px; background: var(--soft); }
+  .thumb img { max-width: 100%; max-height: 100%; }
+  .item .meta { min-width: 0; flex: 1; }
+  .item .name { display: flex; gap: 6px; align-items: center; font-weight: 600; flex-wrap: wrap; }
+  .item .desc { font-size: 13px; color: var(--muted); }
+  .badge { font-size: 11px; padding: 2px 7px; border-radius: 6px; background: var(--soft); color: var(--muted); font-weight: 600; }
+  .badge.req { background: var(--warn-soft); color: var(--warn); }
+  .badge.ok { background: var(--ok-soft); color: var(--ok); }
+  .badge.no { background: var(--bad-soft); color: var(--bad); }
+  .badge.ov { background: var(--blue-soft); color: var(--blue); }
+  .group-title { padding: 12px 18px 4px; font-size: 13px; color: var(--muted); font-weight: 700; border-top: 1px solid var(--line); }
+  .group-title:first-child { border-top: 0; }
+  .pt-item { padding: 7px 18px; border-top: 0; }
+  .sw { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; font-size: 14px; margin: 0; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .banner { padding: 11px 14px; border-radius: 12px; font-size: 14px; background: var(--blue-soft); color: var(--blue); }
+  .banner.warn { background: var(--warn-soft); color: var(--warn); }
+
+  #toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 50; display: grid; gap: 8px; pointer-events: none; }
+  .toast { padding: 10px 16px; border-radius: 12px; background: var(--ink); color: var(--bg); font-size: 14px; box-shadow: 0 6px 20px rgba(0, 0, 0, .25);
+    animation: pop .2s ease-out; }
+  .toast.err { background: var(--bad); color: #fff; }
+  @keyframes pop { from { transform: translateY(8px); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <div class="top-row">
+      <div class="brand">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <circle cx="24" cy="24" r="21" fill="none" stroke="#f2c94c" stroke-width="2.5"/>
+          <circle cx="24" cy="24" r="14" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.5"/>
+          <path d="M24 6 L27.2 20.8 L42 24 L27.2 27.2 L24 42 L20.8 27.2 L6 24 L20.8 20.8 Z" fill="#fff"/>
+          <circle cx="24" cy="24" r="3.4" fill="#f2c94c"/>
+        </svg>
+        <div><h1>FGO 自动刷本</h1><p>iPhone 镜像 · 本地控制台</p></div>
+      </div>
+      <div class="chips" id="envChips"></div>
+      <div class="pill" id="statusPill">空闲</div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="run" class="active">运行</button>
+      <button data-tab="battle">战斗配置</button>
+      <button data-tab="loot">统计</button>
+      <button data-tab="templates">模板</button>
+      <button data-tab="calib">校准</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- ==================== 运行 ==================== -->
+  <section class="tab active" id="tab-run">
+    <div class="stage">
+      <div class="stack">
+      <div class="phone">
+        <div class="phone-bar">
+          <span class="screen-tag" id="screenTag">—</span>
+          <label class="check live small"><input type="checkbox" id="liveToggle" checked> 实时刷新</label>
+        </div>
+        <div class="screen-wrap"><canvas class="screen" id="runCanvas"></canvas></div>
+      </div>
+      <div class="figures">
+        <div class="fig"><div class="k">苹果</div><div class="v" id="stApples">0</div></div>
+        <div class="fig"><div class="k">波次 · 回合</div><div class="v" id="stTurn">—</div></div>
+        <div class="fig"><div class="k">运行时长</div><div class="v" id="stElapsed">—</div></div>
+        <div class="fig"><div class="k">平均每局</div><div class="v" id="stAvg">—</div></div>
+        <div class="fig"><div class="k">本局已用</div><div class="v" id="stCur">—</div></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>每局用时</h2><span class="muted small">最近 30 局，金色是最近一局</span></div>
+        <div class="card-body"><div class="bars" id="bars"></div></div>
+      </div>
+      </div>
+
+      <div class="card control">
+        <div>
+          <div class="progress-k">已完成</div>
+          <div class="progress-v" id="stRuns">0</div>
+        </div>
+        <div class="progress-bar"><div id="runProg"></div></div>
+        <div class="target" id="questSummary"></div>
+        <div class="row">
+          <div class="field"><label for="inRuns">刷几局（0 = 直到 AP 用完）</label><input type="number" id="inRuns" min="0" value="0"></div>
+          <div class="field"><label for="inApples">最多吃几个苹果</label><input type="number" id="inApples" min="0" value="0"></div>
+        </div>
+        <label class="check"><input type="checkbox" id="inDry"> 试运行：只识别、不点击</label>
+        <button class="btn primary big" id="btnStart">开始</button>
+        <button class="btn danger big" id="btnStop" style="display:none">停止</button>
+        <div id="result"></div>
+        <ul class="checklist" id="checklist"></ul>
+        <p class="hint" style="margin:0">紧急停止：把鼠标甩到屏幕左上角。运行中脚本会占用鼠标和前台窗口。</p>
+      </div>
+    </div>
+
+    <div class="runs-row">
+      <div class="card">
+        <div class="card-head"><h2>日志</h2>
+          <div class="grow"><button class="btn sm ghost" id="clearLog">清空</button></div>
+        </div>
+        <pre class="log" id="log"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 战斗配置 ==================== -->
+  <section class="tab" id="tab-battle">
+    <div class="grid">
+      <div class="stack">
+        <div class="card"><div class="card-body row">
+          <b>作业编排</b><div class="seg" id="planBy"></div>
+          <span class="muted small" id="planByHint" style="flex-basis:100%"></span>
+        </div></div>
+        <div class="turns" id="turns"></div>
+        <button class="btn" id="addTurn">＋ 添加回合</button>
+        <div class="turns" id="defaultTurn"></div>
+      </div>
+      <div class="stack">
+        <div class="card">
+          <div class="card-head"><h2>自动选关</h2></div>
+          <div class="card-body stack" style="gap:14px" id="questCfg"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>选助战</h2><div class="grow"><button class="btn sm primary" id="supScan">从手机画面添加</button></div></div>
+          <div class="card-body stack" style="gap:14px"><div id="supPick"></div><div class="stack" style="gap:14px" id="supCfg"></div></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>剧情和编队</h2></div>
+          <div class="card-body stack" style="gap:14px" id="storyCfg"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>自动放技能</h2></div>
+          <div class="card-body stack" style="gap:14px" id="skillCfg"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>宝具规则</h2></div>
+          <div class="card-body stack" style="gap:12px" id="npCfg"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>智能选卡</h2></div>
+          <div class="card-body stack" style="gap:16px" id="strategy"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>苹果</h2></div>
+          <div class="card-body">
+            <div class="apple-list" id="apples"></div>
+            <p class="hint">AP 不足时从上往下尝试，取消勾选的不吃。永远不会用圣晶石。吃几个在「运行」页设置。</p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>节奏与识别</h2></div>
+          <div class="card-body params" id="params"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 统计 ==================== -->
+  <section class="tab" id="tab-loot">
+    <div class="stack">
+      <div class="row">
+        <div class="field" style="max-width:420px"><label for="lootQuest">关卡</label><select id="lootQuest"></select></div>
+        <div class="field" style="flex:none"><label>时间</label><div class="seg" id="lootDays"></div></div>
+      </div>
+      <div class="figures four">
+        <div class="fig"><div class="k">局数</div><div class="v" id="ltRuns">0</div></div>
+        <div class="fig"><div class="k">量子（QP）</div><div class="v" id="ltQp">0</div></div>
+        <div class="fig"><div class="k">平均每局量子</div><div class="v" id="ltQpAvg">—</div></div>
+        <div class="fig"><div class="k">平均每局用时</div><div class="v" id="ltTime">—</div></div>
+      </div>
+      <div class="grid">
+        <div class="card">
+          <div class="card-head"><h2>掉落</h2><span class="muted small">改成同一个名字就会合并统计</span></div>
+          <div class="list" id="lootList"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>最近 20 局</h2></div>
+          <div class="list" id="lootRecent"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 模板 ==================== -->
+  <section class="tab" id="tab-templates">
+    <div class="grid">
+      <div class="card">
+        <div class="card-head">
+          <h2>画面</h2>
+          <div class="grow">
+            <button class="btn sm" id="tplRefresh">刷新画面</button>
+            <button class="btn sm" id="tplMatch">测试匹配</button>
+          </div>
+        </div>
+        <div class="card-body" style="padding-bottom:0"><div class="banner" id="tplHint">在右侧选一个模板，再在画面上拖框选中它。框选固定不变的文字或按钮。</div>
+          <div class="banner warn" id="tplCropBar" style="display:none; margin-top:10px">
+            <div class="row"><span id="tplCropInfo"></span>
+              <div style="margin-left:auto" class="actions"><button class="btn sm" id="tplCropCancel">取消</button><button class="btn sm primary" id="tplCropSave">保存</button></div>
+            </div>
+          </div>
+        </div>
+        <div class="screen-wrap"><canvas class="screen" id="tplCanvas"></canvas></div>
+      </div>
+      <div class="stack">
+        <div class="card">
+          <div class="card-head"><h2>关卡种类</h2><div class="grow"><button class="btn sm primary" id="kindAdd">截一个新种类</button></div></div>
+          <div class="list" id="kindList"></div>
+          <div class="card-body" style="padding-top:8px"><p class="hint" style="margin:0">给「自动选关」用。在手机上打开每日任务列表，刷新画面，点「截一个新种类」，框住关卡名里固定不变的几个字（比如「宝物库」），起个名字保存。</p></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>界面模板</h2><span class="muted small" id="tplCount"></span></div>
+          <div class="list" id="tplList"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 校准 ==================== -->
+  <section class="tab" id="tab-calib">
+    <div class="grid">
+      <div class="card">
+        <div class="card-head">
+          <h2>按钮位置预览</h2>
+          <div class="grow">
+            <select id="calFilter" style="width:auto; min-height:32px; padding:4px 8px; font-size:14px" title="显示哪些点">
+              <option value="battle">战斗按钮</option><option value="other">其他界面</option><option value="all">全部</option>
+            </select>
+            <label class="check small"><input type="checkbox" id="calLabels" checked> 显示名称</label>
+            <button class="btn sm" id="calRefresh">刷新画面</button>
+          </div>
+        </div>
+        <div class="card-body" style="padding-bottom:0"><div class="banner" id="calHint">在 FGO 战斗界面校准：画面明亮、技能和 Attack 都看得到。点画面上的点或右侧列表可选中它。</div></div>
+        <div class="screen-wrap"><canvas class="screen" id="calCanvas"></canvas></div>
+      </div>
+      <div class="stack">
+        <div class="card">
+          <div class="card-head"><h2>校准</h2><div class="grow"><button class="btn sm primary" id="calRun">用当前画面校准</button></div></div>
+          <div class="card-body"><dl class="kv" id="calInfo"></dl></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>指令卡识别</h2><div class="grow"><button class="btn sm" id="calCards">识别当前画面</button></div></div>
+          <div class="card-body" id="cardsInfo"><p class="hint" style="margin:0">在选指令卡的界面（点了 Attack 之后）刷新画面再识别，检查卡色、同一从者分组和选卡结果。</p></div>
+        </div>
+        <div class="card" id="calSelCard" style="display:none">
+          <div class="card-head"><h2 id="calSelName"></h2><span class="badge ov" id="calSelOv" style="display:none">已手动调整</span></div>
+          <div class="card-body stack" style="gap:10px">
+            <div class="mono muted" id="calSelPos"></div>
+            <div class="actions">
+              <button class="btn sm" id="calHover">光标移过去</button>
+              <button class="btn sm" id="calTap">点击测试</button>
+              <button class="btn sm primary" id="calPick">在画面上点选新位置</button>
+              <button class="btn sm ghost" id="calReset">恢复默认</button>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>所有点</h2></div>
+          <div class="list" id="calList"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="savebar" id="savebar">
+  <div class="savebar-inner">
+    <b>有未保存的修改</b><span class="muted small" id="saveNote"></span>
+    <div style="margin-left:auto" class="actions">
+      <button class="btn" id="btnRevert">还原</button>
+      <button class="btn primary" id="btnSave">保存配置</button>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+// ======================= 工具 =======================
+const $ = (s) => document.querySelector(s);
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "html") el.innerHTML = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(c));
+  return el;
+}
+async function api(path, body) {
+  const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const r = await fetch(path, opt);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+function toast(msg, err = false) {
+  const t = h("div", { class: "toast" + (err ? " err" : "") }, msg);
+  $("#toast").append(t);
+  setTimeout(() => t.remove(), err ? 5000 : 2600);
+}
+const guard = (fn) => async (...a) => { try { await fn(...a); } catch (e) { toast(e.message, true); } };
+function fmtDur(s) {
+  if (!s) return "—";
+  s = Math.round(s);
+  const hh = Math.floor(s / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60;
+  return hh ? `${hh}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}` : `${mm}:${String(ss).padStart(2, "0")}`;
+}
+const clone = (o) => JSON.parse(JSON.stringify(o));
+
+const SCREEN_NAMES = {
+  mirror_resume: "镜像暂停", retry: "网络错误", ap_low: "AP 不足", skill_confirm: "技能确认", friend_no: "好友申请",
+  defeat: "战败", result_tap: "结算", detail_close: "从者详情（误触）", story_skip: "剧情", story_skip_confirm: "跳过剧情确认", friend: "申请好友", friend_request: "申请好友", menu: "主界面", repeat: "连续出击", next: "结算", support: "助战选择", start_quest: "编队", attack: "战斗 · 选指令", cards: "选指令卡",
+};
+const APPLE_INFO = {
+  gold: ["金苹果", "#e6b422"], silver: ["银苹果", "#aab4c3"], bronze: ["青铜苹果", "#b87333"], copper: ["铜苹果", "#8c5a3c"],
+};
+
+// ======================= 画面组件 =======================
+class ScreenView {
+  constructor(canvas, opts = {}) {
+    this.c = canvas; this.ctx = canvas.getContext("2d"); this.opts = opts;
+    this.img = null; this.drag = null; this.error = "";
+    this.maxH = opts.maxH || 0.66;
+    canvas.addEventListener("pointerdown", (e) => this._down(e));
+    canvas.addEventListener("pointermove", (e) => this._move(e));
+    canvas.addEventListener("pointerup", (e) => this._up(e));
+    new ResizeObserver(() => this.draw()).observe(canvas.parentElement);
+  }
+  async load(fresh = true) {
+    try {
+      const r = await fetch(`/api/screen?fresh=${fresh ? 1 : 0}&t=${Date.now()}`);
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "截图失败");
+      this.img = await createImageBitmap(await r.blob());
+      this.error = "";
+    } catch (e) { this.img = null; this.error = e.message; }
+    this.draw();
+  }
+  frac(e) {
+    const r = this.c.getBoundingClientRect();
+    return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
+  }
+  _down(e) {
+    if (!this.img) return;
+    const p = this.frac(e);
+    if (this.opts.dragRect && this.opts.dragRect()) { this.drag = { a: p, b: p }; this.c.setPointerCapture(e.pointerId); }
+    else if (this.opts.onClick) this.opts.onClick(p);
+  }
+  _move(e) { if (this.drag) { this.drag.b = this.frac(e); this.draw(); } }
+  _up() {
+    if (!this.drag) return;
+    const { a, b } = this.drag;
+    const rect = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+    this.rect = rect; this.drag = null; this.draw();
+    if (this.opts.onRect) this.opts.onRect(rect);
+  }
+  draw() {
+    const wrap = this.c.parentElement, dpr = window.devicePixelRatio || 1;
+    if (!this.img) {
+      this.c.width = this.c.height = 0; this.c.style.width = this.c.style.height = "0";
+      let empty = wrap.querySelector(".screen-empty");
+      if (!empty) { empty = h("div", { class: "screen-empty" }); wrap.append(empty); }
+      empty.textContent = this.error || "加载中…";
+      return;
+    }
+    wrap.querySelector(".screen-empty")?.remove();
+    const availW = wrap.clientWidth - 24, availH = window.innerHeight * this.maxH;
+    const ar = this.img.width / this.img.height;
+    let w = availW, hh = w / ar;
+    if (hh > availH) { hh = availH; w = hh * ar; }
+    this.c.style.width = w + "px"; this.c.style.height = hh + "px";
+    this.c.width = Math.round(w * dpr); this.c.height = Math.round(hh * dpr);
+    const ctx = this.ctx;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.drawImage(this.img, 0, 0, w, hh);
+    if (this.opts.overlay) this.opts.overlay(ctx, w, hh);
+    const r = this.drag ? [Math.min(this.drag.a[0], this.drag.b[0]), Math.min(this.drag.a[1], this.drag.b[1]),
+      Math.max(this.drag.a[0], this.drag.b[0]), Math.max(this.drag.a[1], this.drag.b[1])] : this.rect;
+    if (r) {
+      ctx.save();
+      ctx.fillStyle = "rgba(0,0,0,.35)";
+      ctx.beginPath(); ctx.rect(0, 0, w, hh); ctx.rect(r[0] * w, r[1] * hh, (r[2] - r[0]) * w, (r[3] - r[1]) * hh);
+      ctx.fill("evenodd");
+      ctx.strokeStyle = "#ffd43b"; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+      ctx.strokeRect(r[0] * w, r[1] * hh, (r[2] - r[0]) * w, (r[3] - r[1]) * hh);
+      ctx.restore();
+    }
+  }
+}
+
+// ======================= 全局状态 =======================
+const S = { sup: {}, lootQuest: "", lootDays: 0, kinds: {}, levels: {}, kindStamp: 0, env: null, running: false, bot: null, logId: 0, tab: "run", cfg: null, cfgSaved: null, points: null,
+  calSel: null, calPick: false, tplSel: null, scores: null };
+
+document.querySelectorAll("#tabs button").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
+function showTab(t) {
+  S.tab = t;
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === t));
+  document.querySelectorAll(".tab").forEach((s) => s.classList.toggle("active", s.id === "tab-" + t));
+  if (t === "templates" && !tplView.img) tplView.load();
+  if (t === "calib") { loadPoints(); if (!calView.img) calView.load(); }
+  if (t === "run") runView.draw();
+  if (t === "loot") guard(loadLoot)();
+}
+
+// ======================= 状态轮询 =======================
+async function poll() {
+  try {
+    const s = await api(`/api/status?since=${S.logId}`);
+    S.env = s.env; S.running = s.running; S.bot = s.bot;
+    renderEnv(); renderRun(); appendLogs(s.logs);
+  } catch (e) {
+    $("#envChips").replaceChildren(h("span", { class: "chip bad" }, "控制台连接断开"));
+  }
+}
+function renderEnv() {
+  const e = S.env, chips = [];
+  if (!e.window) chips.push(["bad", "没找到 iPhone 镜像"]);
+  else {
+    chips.push(["ok", "镜像窗口"]);
+    chips.push(e.portrait ? ["warn", "竖屏"] : ["ok", "横屏"]);
+    chips.push(e.calibrated ? ["ok", `已校准 ${e.aspect}:1`] : ["warn", "未校准"]);
+  }
+  const req = e.templates.filter((t) => t.required), have = req.filter((t) => t.has).length;
+  chips.push([have === req.length ? "ok" : "warn", `必需模板 ${have}/${req.length}`]);
+  $("#envChips").replaceChildren(...chips.map(([c, t]) => h("span", { class: "chip " + c }, t)));
+
+  const items = [
+    [e.window, "找到 iPhone 镜像窗口", e.window ? "" : "打开「iPhone 镜像」", null],
+    [e.window && !e.portrait, "FGO 横屏", "", null],
+    [!!e.calibrated, "已校准按钮位置", "去校准", "calib"],
+    [e.required_ok, `必需模板 ${have}/${req.length}`, "去截取", "templates"],
+  ];
+  $("#checklist").replaceChildren(...items.map(([ok, txt, link, tab]) =>
+    h("li", { class: ok ? "ok" : "" }, h("span", { class: "mark" }, ok ? "✓" : "!"), txt,
+      !ok && tab ? h("a", { onclick: () => showTab(tab) }, link + " →") : null)));
+  // 模板页
+  if (S.tab === "templates") renderTemplates();
+}
+function renderRun() {
+  const b = S.bot, pill = $("#statusPill");
+  const st = S.running ? "running" : b ? b.status : "idle";
+  const label = { idle: "空闲", running: b?.dry_run ? "试运行中" : "运行中", done: "已完成", stopped: "已停止", error: "出错" }[st] || st;
+  pill.className = "pill " + st; pill.textContent = label;
+  $("#btnStart").style.display = S.running ? "none" : "";
+  $("#btnStop").style.display = S.running ? "" : "none";
+  const e = S.env, ready = e && e.window && e.calibrated;
+  $("#btnStart").disabled = !ready;
+  $("#btnStart").textContent = ready ? "开始" : "先完成上面的准备";
+  document.querySelectorAll("#inRuns,#inApples,#inDry").forEach((i) => (i.disabled = S.running));
+
+  const tag = $("#screenTag");
+  if (S.running && b) { tag.textContent = SCREEN_NAMES[b.screen] || "动画 / 未识别"; tag.className = "screen-tag" + (b.screen ? " hit" : ""); }
+  else { tag.textContent = "未运行"; tag.className = "screen-tag"; }
+
+  if (!b) { if (!$("#bars").childNodes.length) $("#bars").replaceChildren(h("div", { class: "bars-empty" }, "开始刷本后，每局用时会显示在这里。")); return; }
+  $("#stRuns").innerHTML = b.max_runs ? `${b.completed}<small> / ${b.max_runs} 局</small>` : `${b.completed}<small> 局</small>`;
+  $("#runProg").style.width = b.max_runs ? `${Math.min(100, b.completed / b.max_runs * 100)}%` : (S.running ? "100%" : "0%");
+  $("#stApples").innerHTML = `${b.apples}<small> / ${b.max_apples}</small>`;
+  $("#stTurn").textContent = S.running && b.turn ? (b.wave ? `${b.wave}${b.waves ? "/" + b.waves : ""} 波 · ${b.wave_turn}` : b.turn) : "—";
+  $("#stElapsed").textContent = fmtDur(b.elapsed);
+  const rt = b.run_times;
+  $("#stAvg").textContent = rt.length ? fmtDur(rt.reduce((a, c) => a + c, 0) / rt.length) : "—";
+  $("#stCur").textContent = S.running ? fmtDur(b.current_run) : "—";
+  const mx = Math.max(...rt, 1);
+  $("#bars").replaceChildren(...(rt.length ? rt.slice(-30).map((t) => h("div", { class: "bar", style: `height:${Math.max(6, t / mx * 100)}%`, title: fmtDur(t) }))
+    : [h("div", { class: "bars-empty" }, "打完第一局后，每局用时会显示在这里。")]));
+  const res = $("#result");
+  if (!S.running && b.result) res.replaceChildren(h("div", { class: "result " + (b.status === "error" ? "error" : b.status === "done" ? "done" : "") }, b.result));
+  else res.replaceChildren();
+}
+function appendLogs(lines) {
+  if (!lines.length) return;
+  const el = $("#log"), atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
+  for (const [id, text] of lines) {
+    S.logId = id;
+    const cls = text.includes("⚠️") || text.includes("出错") ? "warn" : text.includes("■") ? "end" : text.includes("▶") ? "start" : text.includes("  点击") ? "act" : "";
+    el.append(h("div", { class: cls }, text));
+  }
+  while (el.childNodes.length > 1500) el.firstChild.remove();
+  if (atBottom) el.scrollTop = el.scrollHeight;
+}
+$("#clearLog").onclick = () => $("#log").replaceChildren();
+
+// ======================= 运行页 =======================
+const runView = new ScreenView($("#runCanvas"), { maxH: 0.55 });
+$("#inRuns").value = localStorage.getItem("runs") ?? 0;
+$("#inApples").value = localStorage.getItem("apples") ?? 0;
+$("#btnStart").onclick = guard(async () => {
+  if (!S.env.required_ok && !$("#inDry").checked && !confirm("还缺必需模板，脚本会认不出部分界面。仍要开始吗？")) return;
+  if (S.cfg && JSON.stringify(S.cfg) !== JSON.stringify(S.cfgSaved) && !confirm("战斗配置有未保存的修改，本次运行会用已保存的配置。继续吗？")) return;
+  localStorage.setItem("runs", $("#inRuns").value); localStorage.setItem("apples", $("#inApples").value);
+  await api("/api/start", { runs: +$("#inRuns").value || 0, apples: +$("#inApples").value || 0, dry_run: $("#inDry").checked });
+  toast("已开始"); poll();
+});
+$("#btnStop").onclick = guard(async () => { await api("/api/stop", {}); toast("正在停止…"); });
+setInterval(() => {
+  if (S.tab === "run" && $("#liveToggle").checked && !document.hidden) runView.load(true);
+}, 1500);
+
+// ======================= 战斗配置 =======================
+async function loadConfig() {
+  S.cfg = await api("/api/config");
+  S.cfgSaved = clone(S.cfg);
+  renderBattle();
+  renderQuestSummary();
+}
+function markDirty() {
+  const dirty = JSON.stringify(S.cfg) !== JSON.stringify(S.cfgSaved);
+  $("#savebar").classList.toggle("show", dirty);
+  $("#saveNote").textContent = S.running ? "（正在运行的脚本要重新开始才会用新配置）" : "";
+  const tb = document.querySelector('#tabs [data-tab="battle"]');
+  tb.querySelector(".dot")?.remove();
+  if (dirty) tb.append(h("span", { class: "dot" }));
+}
+const change = (fn) => (...a) => { fn(...a); renderBattle(); markDirty(); };
+function questText(q) {
+  if (!q?.auto) return null;
+  if (q.mode === "last") return "「上次执行」的关卡";
+  if (q.mode === "story") return "主线推进（跟着「下一个」）";
+  return `每日任务 · ${S.kinds[q.kind] ?? q.kind} · ${S.levels[q.level ?? 3] ?? ""}`;
+}
+function renderQuestSummary() {
+  const q = S.cfgSaved?.quest, t = questText(q);
+  $("#questSummary").replaceChildren(
+    h("span", { class: "k" }, t ? "自动选关" : "自动选关已关闭"), t ? h("b", {}, t) : h("b", { class: "muted" }, "需要先手动进入关卡"),
+    h("button", { class: "btn sm", onclick: () => showTab("battle") }, "修改"));
+}
+
+function turnSummary(t) {
+  const parts = [];
+  if (t.enemy) parts.push(`集火敌人 ${t.enemy}`);
+  if ((t.skills || []).length) parts.push(`技能 ${t.skills.length} 个` + (t.skills.some((k) => k[2] === "swap") ? "（含换人）" : ""));
+  if ((t.np || []).length) parts.push(`宝具 ${t.np.join("→")}`);
+  if (t.cards === "auto" || t.cards == null) parts.push("智能选卡");
+  else if (t.cards.length) parts.push(`卡 ${t.cards.join("→")}`);
+  return parts.join(" · ") || "什么都不做";
+}
+function orderToggles(list, n, cls, onChange) {
+  return h("div", { class: "toggles" }, ...Array.from({ length: n }, (_, i) => {
+    const v = i + 1, idx = list.indexOf(v);
+    return h("button", {
+      class: `tog ${cls}` + (idx >= 0 ? " on" : ""), title: "按点击顺序出牌",
+      onclick: change(() => { idx >= 0 ? list.splice(idx, 1) : list.push(v); onChange(list); }),
+    }, cls === "np" ? `宝具 ${v}` : `卡 ${v}`, idx >= 0 ? h("span", { class: "ord" }, idx + 1) : null);
+  }));
+}
+function turnEditor(t, title, ctrls) {
+  t.skills = t.skills || []; t.np = t.np || []; t.cards = t.cards ?? "auto";
+  const skillRows = t.skills.map((sk, i) => {
+    const caster = h("select", { onchange: change((e) => { sk[0] = e.target.value === "M" ? "M" : +e.target.value; }) },
+      ...[[1, "从者 1"], [2, "从者 2"], [3, "从者 3"], ["M", "御主"]].map(([v, l]) => h("option", { value: v, selected: String(sk[0]).toUpperCase() === String(v) }, l)));
+    const skill = h("select", { onchange: change((e) => { sk[1] = +e.target.value; }) },
+      ...[1, 2, 3].map((v) => h("option", { value: v, selected: +sk[1] === v }, `技能 ${v}`)));
+    const isM = String(sk[0]).toUpperCase() === "M";
+    const tOpts = [["", "无目标"], ["1", "→ 从者 1"], ["2", "→ 从者 2"], ["3", "→ 从者 3"], ["o1", "选项 1"], ["o2", "选项 2"]];
+    if (isM) tOpts.push(["swap", "换人"]);
+    const cur = sk[2] == null ? "" : String(sk[2]);
+    const target = h("select", { onchange: change((e) => {
+      const v = e.target.value;
+      sk.length = 2;
+      if (v === "swap") sk.push("swap", 3, 1);
+      else if (v === "o1" || v === "o2") sk.push(v);
+      else if (v) sk.push(+v);
+    }) }, ...tOpts.map(([v, l]) => h("option", { value: v, selected: cur === v }, l)));
+    const swap = sk[2] === "swap" ? [
+      h("select", { title: "前排（换下去的）", onchange: change((e) => { sk[3] = +e.target.value; }) },
+        ...[1, 2, 3].map((v) => h("option", { value: v, selected: +sk[3] === v }, `前排 ${v}`))),
+      h("span", { class: "muted" }, "⇄"),
+      h("select", { title: "后排（换上来的）", onchange: change((e) => { sk[4] = +e.target.value; }) },
+        ...[1, 2, 3].map((v) => h("option", { value: v, selected: +sk[4] === v }, `后排 ${v}`))),
+    ] : [];
+    return h("div", { class: "skill-row", style: "flex-wrap:wrap" }, h("span", { class: "muted small", style: "width:16px" }, i + 1), caster, skill, target, ...swap,
+      h("button", { class: "btn sm ghost", title: "上移", disabled: i === 0, onclick: change(() => { t.skills.splice(i - 1, 0, t.skills.splice(i, 1)[0]); }) }, "↑"),
+      h("button", { class: "btn sm ghost", title: "删除", onclick: change(() => t.skills.splice(i, 1)) }, "✕"));
+  });
+  const enemy = h("div", { class: "seg" }, ...[[null, "不指定"], [1, "敌人 1"], [2, "敌人 2"], [3, "敌人 3"]].map(([v, l]) =>
+    h("button", { class: (t.enemy ?? null) === v ? "on" : "", onclick: change(() => { t.enemy = v; }) }, l)));
+  return h("div", { class: "card turn" },
+    h("div", { class: "card-head" }, h("h3", {}, title), h("span", { class: "summary" }, turnSummary(t)), h("div", { class: "grow" }, ...ctrls)),
+    h("div", { class: "card-body turn-grid" },
+      h("div", { class: "lbl" }, "集火"), h("div", {}, enemy),
+      h("div", { class: "lbl" }, "技能"), h("div", { class: "skills" }, ...skillRows,
+        h("div", {}, h("button", { class: "btn sm", onclick: change(() => t.skills.push([1, 1])) }, "＋ 技能"))),
+      h("div", { class: "lbl" }, "宝具"), orderToggles(t.np, 3, "np", (l) => (t.np = l)),
+      h("div", { class: "lbl" }, "指令卡"), h("div", { class: "stack", style: "gap:8px" },
+        h("div", { class: "seg" },
+          h("button", { class: t.cards === "auto" ? "on" : "", onclick: change(() => { t.cards = "auto"; }) }, "智能选卡"),
+          h("button", { class: t.cards !== "auto" ? "on" : "", onclick: change(() => { if (t.cards === "auto") t.cards = [1, 2, 3]; }) }, "固定顺序")),
+        t.cards === "auto"
+          ? h("p", { class: "hint", style: "margin:0" }, "识别卡色和从者，按右侧「智能选卡」的规则凑连携、选克制卡。宝具没充满时会自动补卡。")
+          : h("div", {}, orderToggles(t.cards, 5, "card", (l) => (t.cards = l)),
+              h("p", { class: "hint" }, "先点宝具，再按顺序点普通卡；一共选够 3 张就会出手，宝具没充满时会自动补卡。"))),
+    ));
+}
+const PARAMS = [
+  ["battle.after_attack_delay", "点 Attack 后等待（秒）", 0.1, "等指令卡出现"],
+  ["battle.card_delay", "出卡间隔（秒）", 0.05],
+  ["battle.skill_timeout", "放技能最长等待（秒）", 1],
+  ["poll_interval", "截图间隔（秒）", 0.1],
+  ["blind_tap_after", "多久没认出界面就点空白处（秒）", 1, "用来跳过结算动画"],
+  ["stuck_timeout", "卡住多久后停止（秒）", 10, "0 = 不检测"],
+  ["max_blind_taps", "连续点空白处几次后停止", 1, "认不出画面时的兜底；0 = 不限"],
+  ["match_threshold", "模板匹配阈值", 0.01, "0.8~0.9，越高越严格"],
+  ["battle.card_strategy.group_threshold", "同一从者判定阈值", 0.01, "卡面立绘相似度；不同从者被当成同一个就调高"],
+];
+function getPath(o, p) { return p.split(".").reduce((a, k) => a?.[k], o); }
+function setPath(o, p, v) { const ks = p.split("."), last = ks.pop(); ks.reduce((a, k) => (a[k] ??= {}), o)[last] = v; }
+
+function renderBattle() {
+  const c = S.cfg, b = c.battle;
+  b.plan_by ??= "wave";
+  const byWave = b.plan_by === "wave";
+  $("#planBy").replaceChildren(...[["wave", "按波次"], ["turn", "按回合"]].map(([v, l]) =>
+    h("button", { class: b.plan_by === v ? "on" : "", onclick: change(() => { b.plan_by = v; }) }, l)));
+  $("#planByHint").textContent = byWave
+    ? "推荐。每一波的第一回合执行对应的作业（自动识别右上角波次数字）；同一波没打完的后续回合、以及超出的波次，按「其余回合」打。和攻略里「第一面 / 第二面 / 第三面」的写法一致。"
+    : "第 i 个作业就是第 i 回合；回合数超过列表后按「其余回合」打。没打死时会和波次错位。";
+  $("#addTurn").textContent = byWave ? "＋ 添加一波" : "＋ 添加回合";
+  $("#turns").replaceChildren(...b.turns.map((t, i) => turnEditor(t, byWave ? `第 ${i + 1} 波` : `回合 ${i + 1}`, [
+    h("button", { class: "btn sm ghost", title: "上移", disabled: i === 0, onclick: change(() => b.turns.splice(i - 1, 0, b.turns.splice(i, 1)[0])) }, "↑"),
+    h("button", { class: "btn sm ghost", title: "下移", disabled: i === b.turns.length - 1, onclick: change(() => b.turns.splice(i + 1, 0, b.turns.splice(i, 1)[0])) }, "↓"),
+    h("button", { class: "btn sm ghost", title: "复制", onclick: change(() => b.turns.splice(i + 1, 0, clone(t))) }, "复制"),
+    h("button", { class: "btn sm ghost", title: "删除", onclick: change(() => b.turns.splice(i, 1)) }, "删除"),
+  ])));
+  $("#defaultTurn").replaceChildren(turnEditor(b.default_turn, "其余回合", []));
+  renderStrategy();
+  renderQuestCfg();
+  renderSkillCfg();
+  renderNpCfg();
+  renderSupport();
+  renderStoryCfg();
+
+  c.apples ??= {}; c.apples.order ??= [];
+  const order = c.apples.order, all = [...order, ...Object.keys(APPLE_INFO).filter((k) => !order.includes(k))];
+  $("#apples").replaceChildren(...all.map((k) => {
+    const on = order.includes(k), i = order.indexOf(k);
+    return h("div", { class: "apple" + (on ? "" : " off") },
+      h("input", { type: "checkbox", checked: on, onchange: change((e) => { e.target.checked ? order.push(k) : order.splice(order.indexOf(k), 1); }) }),
+      h("span", { class: "dot", style: `background:${APPLE_INFO[k][1]}` }), APPLE_INFO[k][0],
+      h("div", { class: "grow" },
+        h("button", { class: "btn sm ghost", disabled: !on || i === 0, onclick: change(() => order.splice(i - 1, 0, order.splice(i, 1)[0])) }, "↑"),
+        h("button", { class: "btn sm ghost", disabled: !on || i === order.length - 1, onclick: change(() => order.splice(i + 1, 0, order.splice(i, 1)[0])) }, "↓")));
+  }));
+
+  const focused = document.activeElement?.dataset?.path;
+  $("#params").replaceChildren(...PARAMS.map(([p, label, step, help]) => h("div", { class: "field" },
+    h("label", {}, label),
+    h("input", { type: "number", step, min: 0, value: getPath(c, p) ?? "", "data-path": p,
+      oninput: (e) => { setPath(c, p, e.target.value === "" ? 0 : +e.target.value); markDirty(); } }),
+    help ? h("span", { class: "hint", style: "margin:0" }, help) : null)));
+  if (focused) document.querySelector(`[data-path="${focused}"]`)?.focus();
+}
+$("#addTurn").onclick = change(() => S.cfg.battle.turns.push({ enemy: null, skills: [], np: [], cards: "auto" }));
+
+const CHAIN_INFO = {
+  mighty: ["Mighty 连携", "红蓝绿各一张：伤害、NP、打星、暴击全都加"],
+  brave: ["Brave Chain", "同一从者 3 张（宝具也算）：多一次 EX 攻击"],
+  buster: ["红连", "3 张红卡：普攻伤害提升"],
+  arts: ["蓝连", "3 张蓝卡：参与的从者 NP +20%"],
+  quick: ["绿连", "3 张绿卡：+20 颗暴击星"],
+};
+const PRIORITY_PRESETS = [
+  ["伤害优先", "WB,WA,WQ,B,A,Q,RB,RA,RQ"],
+  ["NP 优先", "WA,A,WB,WQ,B,Q,RA,RB,RQ"],
+  ["打星优先", "WQ,Q,WB,WA,B,A,RQ,RB,RA"],
+];
+const seg = (opts, cur, onPick) => h("div", { class: "seg" }, ...opts.map(([v, l]) =>
+  h("button", { class: String(cur) === String(v) ? "on" : "", onclick: change(() => onPick(v)) }, l)));
+function renderQuestCfg() {
+  const q = (S.cfg.quest ??= { auto: false, mode: "daily", kind: "ember", level: 3 });
+  $("#questCfg").replaceChildren(
+    h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!q.auto, onchange: change((e) => { q.auto = e.target.checked; }) }),
+      "在主界面 / 关卡列表时自己进关卡"),
+    h("div", { class: "field" }, h("label", {}, "选哪个关卡"),
+      seg([["daily", "每日任务"], ["story", "主线推进"], ["last", "上次执行的关卡"]], q.mode ?? "daily", (v) => { q.mode = v; })),
+    (q.mode ?? "daily") === "daily" ? h("div", { class: "stack", style: "gap:10px" },
+      h("div", { class: "field" }, h("label", {}, "种类"),
+        seg(Object.entries(S.kinds), q.kind ?? "ember", (v) => { q.kind = v; }),
+        h("span", { class: "hint", style: "margin:0" }, "想刷别的（比如 QP 的宝物库）：在「模板」页截一个新种类。")),
+      h("div", { class: "field" }, h("label", {}, "难度"),
+        seg([1, 2, 3, 4, 5, 0].map((k) => [k, S.levels[k]]), q.level ?? 3, (v) => { q.level = v; }))) : null,
+    h("p", { class: "hint", style: "margin:0" }, (q.mode ?? "daily") === "story"
+      ? "跟着游戏里金色的「下一个」标记走：主界面的章节 → 地图上的关卡点 → 关卡列表，剧情、选项和编队限制按下面「剧情和编队」处理，战败会停下来等你。「刷几局」= 推进几节。"
+      : "路线：主界面 → 迦勒底之门 → 每日任务 → 目标关卡（找不到会自动滑动列表）。每日任务的职阶每天轮换，种类和难度不变。「上次执行」会找带这个标签的关卡。"),
+  );
+}
+function renderSkillCfg() {
+  const a = (S.cfg.battle.auto_skills ??= { mode: "wave_start", target: "auto", exclude: [] });
+  a.exclude ??= [];
+  const keys = ["11", "12", "13", "21", "22", "23", "31", "32", "33"];
+  $("#skillCfg").replaceChildren(
+    h("div", { class: "field" }, h("label", {}, "什么时候放"),
+      seg([["wave_start", "每波第一回合"], ["always", "每回合"], ["off", "不放"]], a.mode ?? "wave_start", (v) => { a.mode = v; })),
+    h("div", { class: "field" }, h("label", {}, "需要选目标时给谁"),
+      seg([["auto", "自动"], [1, "从者 1"], [2, "从者 2"], [3, "从者 3"]], a.target ?? "auto", (v) => { a.target = v; }),
+      h("span", { class: "hint", style: "margin:0" }, "自动 = 除了助战之外，宝具槽最高的从者（通常是主力输出）。")),
+    h("div", { class: "field" }, h("label", {}, "不自动放的技能（点一下排除）"),
+      h("div", { class: "toggles" }, ...keys.map((k) => {
+        const off = a.exclude.includes(k);
+        return h("button", { class: "tog" + (off ? "" : " on"), title: off ? "已排除" : "会自动放",
+          onclick: change(() => { off ? a.exclude.splice(a.exclude.indexOf(k), 1) : a.exclude.push(k); }) }, `${k[0]}-${k[1]}`);
+      }))),
+    h("p", { class: "hint", style: "margin:0" }, "冷却中的技能会跳过；空技能槽点了没反应，这一局就不再点。作业里写了的技能会先放。"),
+  );
+}
+function renderNpCfg() {
+  const r = (S.cfg.battle.np_rules ??= {});
+  $("#npCfg").replaceChildren(
+    ...[1, 2, 3].map((i) => h("div", { class: "field" }, h("label", {}, `从者 ${i} 的宝具（按站位，从左到右）`),
+      seg([["always", "充满就放"], ["last", "留到最后一波"], ["never", "不自动放"]], r[i] ?? "always", (v) => { r[i] = v; }))),
+    h("p", { class: "hint", style: "margin:0" }, "对所有回合都生效，作业里勾选的宝具也要符合这里的规则。防御型宝具（比如贞德，放完会眩晕自己）建议选「不自动放」。"),
+  );
+}
+function renderSupport() {
+  const c = (S.cfg.support ??= {}); c.prefs ??= [];
+  const known = Object.keys(S.sup), list = c.prefs.filter((k) => S.sup[k]), all = [...list, ...known.filter((k) => !list.includes(k))];
+  const set = (l) => { c.prefs = l; };
+  $("#supCfg").replaceChildren(
+    all.length ? h("div", { class: "apple-list" }, ...all.map((k) => {
+      const p = S.sup[k], on = list.includes(k), i = list.indexOf(k);
+      return h("div", { class: "apple" + (on ? "" : " off") },
+        h("input", { type: "checkbox", checked: on, "aria-label": `使用 ${p.label}`, onchange: change((e) => set(e.target.checked ? [...list, k] : list.filter((x) => x !== k))) }),
+        h("img", { class: "sup-face", src: `/api/support/face/${k}.png`, alt: "" }),
+        h("div", {}, h("div", {}, p.label), h("div", { class: "hint", style: "margin:0" }, `在「${p.cls_name}」列表里找` + (c.same_ce && !p.ce ? "。礼装没截到，只按名字找；要认礼装请删掉重新添加" : ""))),
+        h("div", { class: "grow" },
+          h("button", { class: "btn sm ghost", title: "上移", disabled: !on || i === 0, onclick: change(() => { const l = [...list]; l.splice(i - 1, 0, l.splice(i, 1)[0]); set(l); }) }, "↑"),
+          h("button", { class: "btn sm ghost", title: "删除", onclick: guard(async () => {
+            if (!confirm(`删除助战「${p.label}」？`)) return;
+            S.sup = (await api("/api/support/delete", { id: k })).prefs; set(list.filter((x) => x !== k)); renderBattle(); markDirty();
+          }) }, "✕")));
+    })) : h("p", { class: "hint", style: "margin:0" }, "还没有指定助战，会选列表里的第一个。在手机上停在选助战的列表，点「从手机画面添加」。"),
+    list.length ? h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!c.same_ce, onchange: change((e) => { c.same_ce = e.target.checked; }) }), "礼装也要和添加时一样") : null,
+    list.length ? h("div", { class: "field" }, h("label", {}, "没找到时刷新列表几次"), seg([0, 1, 2, 3, 5, 10].map((v) => [v, v]), c.refresh ?? 2, (v) => { c.refresh = v; })) : null,
+    list.length ? h("div", { class: "field" }, h("label", {}, "还是没有"), seg([["first", "选第一个"], ["stop", "停下来"]], c.fallback ?? "first", (v) => { c.fallback = v; }),
+      h("span", { class: "hint", style: "margin:0" }, "从上往下按顺序找，每个都会把列表翻到底。每次刷新要等约 12 秒。")) : null);
+}
+$("#supScan").onclick = guard(async () => {
+  const box = $("#supPick"), btn = $("#supScan");
+  btn.disabled = true; btn.textContent = "识别中…";
+  try {
+    const r = await api("/api/support/scan", {});
+    box.replaceChildren(h("div", { class: "sup-pick" }, h("b", {}, `「${r.cls}」列表里现在能看到：`), ...r.rows.map((w) => {
+      const inp = h("input", { type: "text", value: w.name, "aria-label": "助战名字" });
+      return h("div", { class: "sup-row" }, h("img", { class: "sup-face", src: w.face, alt: "" }), inp,
+        h("button", { class: "btn sm primary", onclick: guard(async (e) => {
+          const a = await api("/api/support/add", { y: w.y, label: inp.value });
+          S.sup = a.prefs; const c = (S.cfg.support ??= {}); c.prefs = [...(c.prefs ?? []), a.id];
+          e.target.disabled = true; e.target.textContent = "已添加"; renderBattle(); markDirty(); toast("已添加，记得保存配置");
+        }) }, "添加"), w.full ? null : h("span", { class: "badge", title: "这一行没完整露出来，添加后只能按名字找" }, "礼装没露全"));
+    }), h("div", { class: "row" }, h("span", { class: "hint", style: "margin:0; flex:1" }, "名字只是给你看的，认错字可以改。没有想要的就滑动列表再识别一次。"),
+      h("button", { class: "btn sm", onclick: () => box.replaceChildren() }, "收起"))));
+  } finally { btn.disabled = false; btn.textContent = "从手机画面添加"; }
+});
+function renderStoryCfg() {
+  const c = (S.cfg.story ??= {});
+  $("#storyCfg").replaceChildren(
+    h("label", { class: "check" }, h("input", { type: "checkbox", checked: c.skip !== false, onchange: change((e) => { c.skip = e.target.checked; }) }), "能跳过的剧情都跳过"),
+    h("div", { class: "field" }, h("label", {}, "跳不过、出现选项时"), seg([["first", "选第一个"], ["last", "选最后一个"], ["stop", "停下来等我"]], c.choice ?? "first", (v) => { c.choice = v; })),
+    h("div", { class: "field" }, h("label", {}, "关卡有编队限制、位置空着时"), seg([["auto", "用游戏的自动编队"], ["stop", "停下来等我"]], c.forced_party ?? "auto", (v) => { c.forced_party = v; }),
+      h("span", { class: "hint", style: "margin:0" }, "自动编队会改动当前这一队的成员。普通关卡不会动你的队伍。")));
+}
+function renderStrategy() {
+  const b = S.cfg.battle;
+  const st = (b.card_strategy ??= {});
+  st.priority ??= PRIORITY_PRESETS[0][1].split(",");
+  st.chains ??= ["mighty", "brave", "buster", "arts"];
+  st.first_card ??= "auto";
+  const prio = st.priority.join(",");
+  const preset = PRIORITY_PRESETS.find(([, v]) => v === prio);
+  const chains = st.chains, allChains = [...chains, ...Object.keys(CHAIN_INFO).filter((k) => !chains.includes(k))];
+  $("#strategy").replaceChildren(
+    h("div", { class: "field" }, h("label", {}, "单卡优先级（W = 克制，R = 被克）"),
+      h("div", { class: "seg" }, ...PRIORITY_PRESETS.map(([l, v]) =>
+        h("button", { class: preset && preset[1] === v ? "on" : "", onclick: change(() => { st.priority = v.split(","); }) }, l))),
+      h("input", { type: "text", value: prio, class: "mono", "data-path": "prio",
+        onchange: change((e) => { st.priority = e.target.value.split(/[,，\s]+/).filter(Boolean).map((x) => x.toUpperCase()); }) }),
+      h("span", { class: "hint", style: "margin:0" }, "克制 / 被克需要在「模板」页截 card_weak / card_resist，没截就都按普通卡算。")),
+    h("div", { class: "field" }, h("label", {}, "连携（从上往下越重要，不勾选的不刻意凑）"),
+      h("div", { class: "apple-list" }, ...allChains.map((k) => {
+        const on = chains.includes(k), i = chains.indexOf(k);
+        return h("div", { class: "apple" + (on ? "" : " off"), title: CHAIN_INFO[k][1] },
+          h("input", { type: "checkbox", checked: on, onchange: change((e) => { e.target.checked ? chains.push(k) : chains.splice(chains.indexOf(k), 1); }) }),
+          h("div", {}, h("div", {}, CHAIN_INFO[k][0]), h("div", { class: "hint", style: "margin:0" }, CHAIN_INFO[k][1])),
+          h("div", { class: "grow" },
+            h("button", { class: "btn sm ghost", disabled: !on || i === 0, onclick: change(() => chains.splice(i - 1, 0, chains.splice(i, 1)[0])) }, "↑"),
+            h("button", { class: "btn sm ghost", disabled: !on || i === chains.length - 1, onclick: change(() => chains.splice(i + 1, 0, chains.splice(i, 1)[0])) }, "↓")));
+      }))),
+    h("div", { class: "field" }, h("label", {}, "首卡（不放宝具时）"),
+      h("div", { class: "seg" }, ...[["auto", "自动"], ["B", "红·伤害"], ["A", "蓝·NP"], ["Q", "绿·打星"]].map(([v, l]) =>
+        h("button", { class: st.first_card === v ? "on" : "", onclick: change(() => { st.first_card = v; }) }, l)))),
+    h("label", { class: "check" }, h("input", { type: "checkbox", checked: st.use_crit !== false, onchange: change((e) => { st.use_crit = e.target.checked; }) }),
+      "看暴击率选卡（100% 暴击和克制同样重要）"),
+    h("label", { class: "check" }, h("input", { type: "checkbox", checked: b.debug_cards !== false, onchange: change((e) => { b.debug_cards = e.target.checked; }) }),
+      "保存选卡调试图到 shots/cards（最近 40 张）"),
+  );
+}
+$("#btnRevert").onclick = () => { S.cfg = clone(S.cfgSaved); renderBattle(); markDirty(); };
+$("#btnSave").onclick = guard(async () => {
+  await api("/api/config", S.cfg);
+  S.cfgSaved = clone(S.cfg); markDirty(); renderQuestSummary(); toast("配置已保存");
+});
+
+// ======================= 统计 =======================
+async function loadLoot() {
+  const d = await api(`/api/loot?quest=${encodeURIComponent(S.lootQuest)}&days=${S.lootDays}`), n = d.runs;
+  $("#lootQuest").replaceChildren(h("option", { value: "" }, "全部关卡"), ...d.quests.map((q) => h("option", { value: q, selected: q === S.lootQuest }, q)));
+  $("#lootDays").replaceChildren(...[[0, "全部"], [1, "24 小时"], [7, "7 天"], [30, "30 天"]].map(([v, l]) =>
+    h("button", { class: S.lootDays === v ? "on" : "", onclick: guard(() => { S.lootDays = v; return loadLoot(); }) }, l)));
+  $("#ltRuns").textContent = n;
+  $("#ltQp").textContent = d.qp.toLocaleString();
+  $("#ltQpAvg").textContent = n ? Math.round(d.qp / n).toLocaleString() : "—";
+  $("#ltTime").textContent = n ? fmtDur(d.seconds / n) : "—";
+  $("#lootList").replaceChildren(...(d.items.length ? d.items.map((it) => h("div", { class: "item loot" },
+    h("img", { src: `/api/loot/icon/${it.icon}.png`, alt: "" }),
+    h("input", { type: "text", value: it.name, "aria-label": "物品名字", onchange: guard(async (e) => {
+      await api("/api/loot/rename", { ids: it.ids, name: e.target.value }); toast("已改名"); await loadLoot();
+    }) }),
+    h("div", { class: "num" }, it.count.toLocaleString(), h("small", {}, `每局 ${it.avg}`))))
+    : [h("div", { class: "empty" }, "还没有记录。打完一局后，结算画面的掉落会自动记在这里。")]));
+  $("#lootRecent").replaceChildren(...(d.recent.length ? d.recent.map((r) => h("div", { class: "item loot" }, h("div", { class: "meta" },
+    h("div", { class: "name" }, new Date(r.time * 1000).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }), h("span", { class: "badge" }, fmtDur(r.seconds))),
+    h("div", { class: "desc" }, `${r.quest}　量子 +${r.qp.toLocaleString()}`),
+    h("div", { class: "desc" }, Object.entries(r.items).map(([k, v]) => `${k}×${v}`).join("、") || "没有掉落"))))
+    : [h("div", { class: "empty" }, "暂无")]));
+}
+$("#lootQuest").onchange = guard((e) => { S.lootQuest = e.target.value; return loadLoot(); });
+
+// ======================= 模板 =======================
+const tplView = new ScreenView($("#tplCanvas"), {
+  dragRect: () => !!S.tplSel,
+  onRect: (r) => {
+    $("#tplCropBar").style.display = "";
+    if (S.tplSel === "__kind__") {
+      $("#tplCropInfo").replaceChildren(h("span", {}, "新种类叫："),
+        h("input", { type: "text", id: "kindLabel", placeholder: "例如 宝物库（QP）", style: "width:200px; display:inline-block; min-height:34px; padding:5px 9px" }));
+      $("#kindLabel").focus();
+    } else $("#tplCropInfo").textContent = `保存为模板「${S.tplSel}」？`;
+  },
+  overlay: (ctx, w, hh) => {
+    if (!S.scores) return;
+    for (const [n, s] of Object.entries(S.scores.scores)) {
+      if (!s.ok) continue;
+      const x = s.pt[0] * w, y = s.pt[1] * hh;
+      ctx.strokeStyle = "#51cf66"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 12, 0, 7); ctx.stroke();
+      ctx.font = "600 12px -apple-system, sans-serif"; ctx.lineWidth = 4; ctx.strokeStyle = "#000";
+      ctx.strokeText(n, x + 15, y + 4); ctx.fillStyle = "#51cf66"; ctx.fillText(n, x + 15, y + 4);
+    }
+  },
+});
+let tplStamp = Date.now(), tplKey = "";
+function renderTemplates(force = false) {
+  const list = S.env?.templates || [];
+  const key = JSON.stringify([list, S.tplSel, S.scores, tplStamp]);
+  if (!force && key === tplKey) return;
+  tplKey = key;
+  $("#tplCount").textContent = `${list.filter((t) => t.has).length} / ${list.length}`;
+  $("#tplList").replaceChildren(...list.map((t) => {
+    const sc = S.scores?.scores?.[t.name];
+    return h("div", { class: "item" + (S.tplSel === t.name ? " sel" : ""), onclick: () => selectTpl(t.name) },
+      h("div", { class: "thumb" }, t.has ? h("img", { src: `/api/template/${t.name}.png?t=${tplStamp}`, alt: t.name }) : "未截取"),
+      h("div", { class: "meta" },
+        h("div", { class: "name" }, h("code", {}, t.name), t.required ? h("span", { class: "badge req" }, "必需") : null,
+          sc ? h("span", { class: "badge " + (sc.ok ? "ok" : "no"), title: "与当前画面的相似度" }, sc.score.toFixed(2)) : null),
+        h("div", { class: "desc" }, t.desc.replace(/^\[[^\]]+\]\s*/, ""))),
+      t.has ? h("button", { class: "btn sm ghost", title: "删除", onclick: guard(async (e) => {
+        e.stopPropagation();
+        if (!confirm(`删除模板 ${t.name}？`)) return;
+        await api("/api/template/delete", { name: t.name }); tplStamp = Date.now(); poll();
+      }) }, "删除") : null);
+  }));
+}
+function selectTpl(name) {
+  S.tplSel = S.tplSel === name ? null : name;
+  tplView.rect = null; $("#tplCropBar").style.display = "none";
+  $("#tplHint").innerHTML = S.tplSel === "__kind__" ? "正在添加<b>关卡种类</b>：手机打开每日任务列表 →「刷新画面」→ 在画面上框住关卡名里固定不变的几个字（白色文字，不要框到职阶和难度）。"
+    : S.tplSel ? `正在截取 <b>${S.tplSel}</b>：在画面上拖框选中它。画面不对的话先在手机上切到对应界面，再点「刷新画面」。`
+    : "在右侧选一个模板，再在画面上拖框选中它。框选固定不变的文字或按钮。";
+  tplView.draw(); renderTemplates(); renderKinds();
+}
+async function loadKinds() {
+  const r = await api("/api/quest_kinds");
+  S.kinds = r.kinds; S.levels = r.levels; S.kindStamp = Date.now();
+  renderKinds();
+  if (S.cfg) { renderBattle(); renderQuestSummary(); }
+}
+function renderKinds() {
+  $("#kindAdd").textContent = S.tplSel === "__kind__" ? "取消" : "截一个新种类";
+  $("#kindList").replaceChildren(...Object.entries(S.kinds).map(([id, label]) => h("div", { class: "item" },
+    h("div", { class: "thumb" }, h("img", { src: `/api/quest_kind/${id}.png?t=${S.kindStamp}`, alt: label })),
+    h("div", { class: "meta" }, h("div", { class: "name" }, label), h("div", { class: "desc" }, h("code", {}, id))),
+    ["ember", "training"].includes(id) ? h("span", { class: "badge" }, "内置") : h("button", { class: "btn sm ghost", onclick: guard(async () => {
+      if (!confirm(`删除关卡种类「${label}」？`)) return;
+      const r = await api("/api/quest_kind/delete", { id }); S.kinds = r.kinds; S.kindStamp = Date.now(); renderKinds(); renderBattle();
+    }) }, "删除"))));
+}
+$("#kindAdd").onclick = () => selectTpl("__kind__");
+$("#tplRefresh").onclick = () => { S.scores = null; tplView.rect = null; $("#tplCropBar").style.display = "none"; tplView.load(true); renderTemplates(); };
+$("#tplMatch").onclick = guard(async () => { S.scores = await api("/api/match", {}); tplView.draw(); renderTemplates(); });
+$("#tplCropCancel").onclick = () => { tplView.rect = null; $("#tplCropBar").style.display = "none"; tplView.draw(); };
+$("#tplCropSave").onclick = guard(async () => {
+  if (S.tplSel === "__kind__") {
+    const label = ($("#kindLabel")?.value || "").trim();
+    if (!label) throw new Error("给这个种类起个名字");
+    const r = await api("/api/quest_kind/save", { id: "k" + Date.now().toString(36), label, rect: tplView.rect });
+    S.kinds = r.kinds; S.kindStamp = Date.now(); toast(`已添加关卡种类「${label}」`);
+    tplView.rect = null; $("#tplCropBar").style.display = "none"; S.tplSel = null; selectTpl(null); renderBattle(); return;
+  }
+  await api("/api/template/crop", { name: S.tplSel, rect: tplView.rect });
+  toast(`已保存模板 ${S.tplSel}`);
+  tplStamp = Date.now(); tplView.rect = null; $("#tplCropBar").style.display = "none";
+  S.tplSel = null; selectTpl(null); await poll();
+});
+
+// ======================= 校准 =======================
+const PT_GROUPS = [
+  ["从者技能", /^skill\d\d$/, "#ffa94d"], ["指令卡", /^card/, "#4dabf7"], ["宝具卡", /^np/, "#e599f7"],
+  ["技能目标", /^target/, "#69db7c"], ["敌人", /^enemy/, "#ff6b6b"], ["Attack / 御主技能", /^(attack|master)/, "#ffd43b"],
+  ["苹果 / 体力", /^(apple|stamina)/, "#38d9a9"], ["其他", /./, "#ced4da"],
+];
+const groupOf = (n) => PT_GROUPS.find(([, re]) => re.test(n));
+const isBattlePt = (n) => /^(skill\d\d|skill_ok|card|np|target|enemy|attack|master)/.test(n);
+function ptShown(n) {
+  const f = $("#calFilter").value;
+  return n === S.calSel || f === "all" || (f === "battle") === isBattlePt(n);
+}
+function shortLabel(n) {
+  let m;
+  if ((m = n.match(/^skill(\d)(\d)$/))) return `${m[1]}-${m[2]}`;
+  if ((m = n.match(/^(card|np|target|enemy|master)(\d)$/))) return { card: "卡", np: "宝", target: "目标", enemy: "敌", master: "御" }[m[1]] + m[2];
+  if (n === "master") return "御主";
+  if (n === "skill_ok") return "确认";
+  return ptLabel(n);
+}
+function ptLabel(n) {
+  let m;
+  if ((m = n.match(/^skill(\d)(\d)$/))) return `从者${m[1]} 技能${m[2]}`;
+  if ((m = n.match(/^target(\d)$/))) return `目标 从者${m[1]}`;
+  if ((m = n.match(/^enemy(\d)$/))) return `敌人 ${m[1]}`;
+  if ((m = n.match(/^card(\d)$/))) return `指令卡 ${m[1]}`;
+  if ((m = n.match(/^np(\d)$/))) return `宝具 ${m[1]}`;
+  if ((m = n.match(/^master(\d)$/))) return `御主技能 ${m[1]}`;
+  return { attack: "Attack", master: "御主技能栏", skill_ok: "技能确认·决定", story_skip_yes: "跳过剧情·是", support_first: "第一个助战", result_click: "结算空白处", safe_tap: "空白处（防卡住）",
+    friend_reject: "不申请好友", stamina_ok: "吃苹果·决定", stamina_close: "AP 回复·关闭", skill_cancel: "技能使用·取消" }[n] || n;
+}
+const calView = new ScreenView($("#calCanvas"), {
+  onClick: guard(async (p) => {
+    if (S.calPick && S.calSel) {
+      S.points = await api("/api/override", { name: S.calSel, x: +p[0].toFixed(4), y: +p[1].toFixed(4) });
+      S.calPick = false; toast(`已调整 ${ptLabel(S.calSel)}`); renderCalib(); return;
+    }
+    if (!S.points) return;
+    const w = calView.c.clientWidth, hh = calView.c.clientHeight;
+    let best = null, bd = 16;
+    for (const [n, [x, y]] of Object.entries(S.points.points)) {
+      if (!ptShown(n)) continue;
+      const d = Math.hypot((x - p[0]) * w, (y - p[1]) * hh);
+      if (d < bd) { bd = d; best = n; }
+    }
+    if (best) { S.calSel = best; renderCalib(); }
+  }),
+  overlay: (ctx, w, hh) => {
+    const P = S.points;
+    if (S.cardsInfo) { drawCards(ctx, w, hh, S.cardsInfo); return; }  // 看选卡结果时不画按钮点
+    if (!P) return;
+    const [x0, y0, x1, y1] = P.rect;
+    ctx.save(); ctx.strokeStyle = "#ffd43b"; ctx.setLineDash([6, 5]); ctx.lineWidth = 1.5;
+    ctx.strokeRect(x0 * w, y0 * hh, (x1 - x0) * w, (y1 - y0) * hh); ctx.restore();
+    const labels = $("#calLabels").checked;
+    ctx.font = "600 11px -apple-system, sans-serif";
+    for (const [n, [fx, fy]] of Object.entries(P.points)) {
+      if (!ptShown(n)) continue;
+      const x = fx * w, y = fy * hh, color = groupOf(n)[2], sel = n === S.calSel;
+      if (P.overrides.includes(n) && P.defaults[n]) {  // 默认位置画虚线连过来
+        ctx.save(); ctx.strokeStyle = color; ctx.setLineDash([3, 3]); ctx.beginPath();
+        ctx.moveTo(P.defaults[n][0] * w, P.defaults[n][1] * hh); ctx.lineTo(x, y); ctx.stroke(); ctx.restore();
+      }
+      ctx.beginPath(); ctx.arc(x, y, sel ? 8 : 5, 0, 7);
+      ctx.fillStyle = color; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#000"; ctx.stroke();
+      if (sel) { ctx.beginPath(); ctx.arc(x, y, 14, 0, 7); ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke(); }
+      if (labels || sel) {
+        const t = sel ? ptLabel(n) : shortLabel(n); ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,.85)";
+        ctx.strokeText(t, x + 9, y - 7); ctx.fillStyle = sel ? "#fff" : color; ctx.fillText(t, x + 9, y - 7);
+      }
+    }
+  },
+});
+async function loadPoints() {
+  try { S.points = await api("/api/points"); } catch (e) { S.points = null; }
+  renderCalib();
+}
+function renderCalib() {
+  const P = S.points, e = S.env;
+  const info = [];
+  if (P) info.push(["游戏区宽高比", `${P.aspect} : 1`], ["布局", P.wide ? "宽屏（比 18:9 宽，FGA 宽屏坐标）" : "16:9"],
+    ["游戏区", P.rect.map((v) => v.toFixed(3)).join(", ")], ["手动调整", P.overrides.length ? `${P.overrides.length} 个点` : "无"]);
+  else info.push(["状态", e?.calib_error || "还没校准"]);
+  $("#calInfo").replaceChildren(...info.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)]));
+
+  const sel = S.calSel && P?.points[S.calSel];
+  $("#calSelCard").style.display = sel ? "" : "none";
+  if (sel) {
+    $("#calSelName").textContent = ptLabel(S.calSel);
+    $("#calSelOv").style.display = P.overrides.includes(S.calSel) ? "" : "none";
+    $("#calSelPos").textContent = `${S.calSel}  (${sel[0].toFixed(3)}, ${sel[1].toFixed(3)})`;
+    $("#calReset").disabled = !P.overrides.includes(S.calSel);
+    $("#calPick").textContent = S.calPick ? "取消点选" : "在画面上点选新位置";
+  }
+  $("#calHint").className = "banner" + (S.calPick ? " warn" : "");
+  $("#calHint").textContent = S.calPick ? `点击画面上「${ptLabel(S.calSel)}」的正确位置` :
+    "在 FGO 战斗界面校准：画面明亮、技能和 Attack 都看得到。点画面上的点或右侧列表可选中它。";
+
+  const list = [];
+  if (P) for (const [g, re, color] of PT_GROUPS) {
+    const names = Object.keys(P.points).filter((n) => groupOf(n)[0] === g);
+    if (!names.length) continue;
+    list.push(h("div", { class: "group-title" }, g));
+    for (const n of names) list.push(h("div", { class: "item pt-item" + (n === S.calSel ? " sel" : ""), onclick: () => { S.calSel = n; S.calPick = false; renderCalib(); } },
+      h("span", { class: "sw", style: `background:${color}` }), h("span", {}, ptLabel(n)),
+      P.overrides.includes(n) ? h("span", { class: "badge ov" }, "已调整") : null,
+      h("code", { class: "muted", style: "margin-left:auto" }, n)));
+  }
+  $("#calList").replaceChildren(...list);
+  calView.draw();
+}
+$("#calLabels").onchange = () => calView.draw();
+$("#calFilter").onchange = () => calView.draw();
+$("#calRefresh").onclick = () => { S.cardsInfo = null; $("#cardsInfo").replaceChildren(h("p", { class: "hint", style: "margin:0" }, "刷新后可以再识别。")); calView.load(true); };
+const CARD_COLORS = { B: ["红", "#ff6b6b"], A: ["蓝", "#4dabf7"], Q: ["绿", "#51cf66"] };
+function drawCards(ctx, w, hh, info) {
+  const R = info.regions, order = info.pick ? info.pick.order.slice(0, info.pick.need) : [];
+  ctx.save(); ctx.font = "600 12px -apple-system, sans-serif";
+  for (const c of info.cards) {
+    const col = CARD_COLORS[c.color]?.[1] || "#adb5bd";
+    for (const key of ["card_type", "card_art"]) {
+      const [x0, y0, x1, y1] = R[key][c.index - 1];
+      ctx.strokeStyle = key === "card_type" ? col : "rgba(255,255,255,.7)"; ctx.lineWidth = 2; ctx.setLineDash(key === "card_art" ? [4, 3] : []);
+      ctx.strokeRect(x0 * w, y0 * hh, (x1 - x0) * w, (y1 - y0) * hh);
+    }
+    const [ax, ay] = R.card_art[c.index - 1];
+    const k = order.indexOf(c.index);
+    const t = `${k >= 0 ? "#" + (k + 1) + " " : ""}${CARD_COLORS[c.color]?.[0] || "?"}${c.affinity === "W" ? "·克" : c.affinity === "R" ? "·被克" : ""} 从者${String.fromCharCode(64 + c.group)}`;
+    ctx.lineWidth = 4; ctx.strokeStyle = "#000"; ctx.setLineDash([]); ctx.strokeText(t, ax * w + 4, ay * hh + 14);
+    ctx.fillStyle = k >= 0 ? "#ffd43b" : "#fff"; ctx.fillText(t, ax * w + 4, ay * hh + 14);
+  }
+  for (const r of [...R.np_card, ...R.stage]) {
+    ctx.strokeStyle = "#ffd43b"; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+    ctx.strokeRect(r[0] * w, r[1] * hh, (r[2] - r[0]) * w, (r[3] - r[1]) * hh);
+  }
+  ctx.restore();
+}
+$("#calCards").onclick = guard(async () => {
+  if (S.cardsInfo) { S.cardsInfo = null; $("#calCards").textContent = "识别当前画面"; calView.draw(); return; }
+  const info = await api("/api/cards", {});
+  S.cardsInfo = info;
+  const rows = info.cards.map((c) => h("div", { class: "row small", style: "gap:8px" },
+    h("span", { class: "sw", style: `background:${CARD_COLORS[c.color]?.[1] || "#adb5bd"}` }),
+    h("span", {}, `卡 ${c.index}`), h("span", { class: "muted" }, `${CARD_COLORS[c.color]?.[0] || "未识别"}（${(c.confidence * 100).toFixed(0)}%）`),
+    h("span", { class: "muted" }, `从者 ${String.fromCharCode(64 + c.group)}`),
+    c.crit ? h("span", { class: "badge ov" }, `暴击 ${c.crit}%`) : null, c.stunned ? h("span", { class: "badge no" }, "无法行动") : null,
+    c.affinity ? h("span", { class: "badge " + (c.affinity === "W" ? "ok" : "no") }, c.affinity === "W" ? "克制" : "被克") : null));
+  $("#cardsInfo").replaceChildren(
+    h("div", { class: "banner" + (info.on_card_screen ? "" : " warn"), style: "margin-bottom:10px" },
+      info.on_card_screen ? `会选：${info.pick.order.slice(0, info.pick.need).map((i) => "卡" + i).join(" → ")}（${info.pick.reason}，按不放宝具计算）`
+        : `认出颜色的卡只有 ${info.cards.filter((c) => c.color).length} 张，不像在选卡界面；运行时会改用 1→5 的固定顺序`),
+    h("div", { class: "stack", style: "gap:6px" }, ...rows));
+  $("#calCards").textContent = "收起识别结果";
+  calView.draw();
+});
+$("#calRun").onclick = guard(async () => {
+  S.points = await api("/api/calibrate", {});
+  toast("校准完成"); renderCalib(); poll();
+});
+$("#calHover").onclick = guard(() => api("/api/hover", { name: S.calSel }));
+$("#calTap").onclick = guard(async () => {
+  if (!confirm(`真的在手机上点击「${ptLabel(S.calSel)}」吗？`)) return;
+  await api("/api/tap", { name: S.calSel }); toast("已点击");
+  setTimeout(() => calView.load(true), 800);
+});
+$("#calPick").onclick = () => { S.calPick = !S.calPick; renderCalib(); };
+$("#calReset").onclick = guard(async () => { S.points = await api("/api/override", { name: S.calSel, reset: true }); renderCalib(); });
+
+// ======================= 启动 =======================
+window.addEventListener("beforeunload", (e) => { if (JSON.stringify(S.cfg) !== JSON.stringify(S.cfgSaved)) e.preventDefault(); });
+(async () => {
+  await poll();
+  setInterval(poll, 1000);
+  runView.load(true);
+  await guard(loadKinds)();
+  await guard(async () => { S.sup = (await api("/api/support")).prefs; })();
+  guard(loadConfig)();
+})();
+</script>
+</body>
+</html>

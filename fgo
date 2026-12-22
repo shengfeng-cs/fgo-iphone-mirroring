@@ -1,0 +1,4 @@
+#!/bin/zsh
+# 便捷入口：./fgo run -n 10
+DIR="${0:A:h}"
+exec "$DIR/.venv/bin/python" "$DIR/fgo.py" "$@"

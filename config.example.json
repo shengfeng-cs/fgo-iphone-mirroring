@@ -1,0 +1,106 @@
+{
+  "server": "cn",
+  "match_threshold": 0.85,
+  "poll_interval": 0.8,
+  "blind_tap_after": 8,
+  "stuck_timeout": 300,
+  "max_blind_taps": 15,
+  "positions_override": {
+    "_说明": "按钮位置默认按 FGA 的坐标规则自动计算（./fgo calibrate 出预览图）。哪个点不准，就用 ./fgo where 量出窗口比例坐标填在这里，例如 \"np1\": [0.41, 0.25]。可用点名见 ./fgo tap 的报错提示"
+  },
+  "quest": {
+    "_说明": "自动选关：在主界面 / 关卡列表时自己进关卡。mode=daily 按 kind + level 选每日任务（kind: ember 狗粮 / training 修炼场；level: 1 初级 ~ 5 极级）；mode=last 选带「上次执行」标签的关卡",
+    "auto": true,
+    "mode": "daily",
+    "kind": "ember",
+    "level": 2
+  },
+  "support": {
+    "_说明": "选助战：prefs 按顺序找（在网页「助战」里添加）；same_ce 要求礼装也一样；refresh 找不到时最多刷新几次；fallback：first 选第一个 / stop 停下来",
+    "prefs": [],
+    "same_ce": false,
+    "refresh": 2,
+    "fallback": "first"
+  },
+  "story": {
+    "_说明": "skip：能跳过就跳过剧情；choice：剧情选项 first 第一个 / last 最后一个 / stop 停下来等我；forced_party：主线有编队限制时 auto 用游戏的自动编队 / stop 停下来",
+    "skip": true,
+    "choice": "first",
+    "forced_party": "auto"
+  },
+  "loot": true,
+  "battle": {
+    "_说明": "plan_by=wave：turns 的第 i 项是第 i 波第一回合的作业（同一波没打完的后续回合、以及超出的波次用 default_turn）；plan_by=turn：第 i 项是第 i 回合。cards 写 \"auto\" 智能选卡，或写固定顺序如 [1,2,3]。skills：[从者,技能] / [从者,技能,目标1-3] / [从者,技能,\"o1\"或\"o2\"] / [\"M\",技能] / [\"M\",技能,\"swap\",前排,后排]",
+    "plan_by": "wave",
+    "after_attack_delay": 1.8,
+    "card_delay": 0.35,
+    "skill_timeout": 12,
+    "debug_cards": true,
+    "card_strategy": {
+      "_说明": "priority：W=克制 R=被克；chains：连携按重要性排序，可选 mighty/brave/buster/arts/quick；first_card：auto 或 B/A/Q",
+      "priority": [
+        "WB",
+        "WA",
+        "WQ",
+        "B",
+        "A",
+        "Q",
+        "RB",
+        "RA",
+        "RQ"
+      ],
+      "chains": [
+        "mighty",
+        "brave",
+        "buster",
+        "arts"
+      ],
+      "first_card": "auto",
+      "group_threshold": 0.8,
+      "use_crit": true
+    },
+    "np_rules": {
+      "_说明": "按站位设：always 充满就放 / last 留到最后一波 / never 不自动放",
+      "1": "always",
+      "2": "always",
+      "3": "always"
+    },
+    "auto_skills": {
+      "_说明": "mode：wave_start 每一波第一回合放（默认）/ always 每回合放 / off 不放；target：auto = 除助战外宝具槽最高的从者，或固定 1~3；exclude：不自动放的技能，例如 [\"13\"]",
+      "mode": "wave_start",
+      "target": "auto",
+      "exclude": []
+    },
+    "turns": [
+      {
+        "enemy": null,
+        "skills": [],
+        "np": [
+          1,
+          2,
+          3
+        ],
+        "cards": "auto"
+      }
+    ],
+    "default_turn": {
+      "enemy": null,
+      "skills": [],
+      "np": [
+        1,
+        2,
+        3
+      ],
+      "cards": "auto"
+    }
+  },
+  "apples": {
+    "_说明": "AP 不足时按顺序尝试：gold 金 / silver 银 / bronze 青铜 / copper 铜。不会用圣晶石",
+    "order": [
+      "gold",
+      "silver",
+      "bronze",
+      "copper"
+    ]
+  }
+}

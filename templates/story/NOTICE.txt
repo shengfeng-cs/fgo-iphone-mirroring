@@ -1,0 +1,3 @@
+restricted / party_decide / start_simple / start_no_battle / guest 缩放自 FGO-MuMu-Auto
+https://github.com/zelovv/FGO-MuMu-Auto
+MIT License, Copyright (c) 2026 FGO MuMu Auto contributors

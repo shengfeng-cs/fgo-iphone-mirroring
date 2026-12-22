@@ -1,0 +1,21 @@
+# 环境和缓存
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.claude/
+
+# 个人设置和记录（第一次运行会从 config.example.json 生成 config.json）
+/config.json
+/calibration.json
+/data/
+
+# 截图：有玩家昵称、账号资源和游戏画面
+/shots/
+/tests/shots/
+
+# 自己添加的助战
+/templates/support/prefs.json
+/templates/support/name_*.png
+/templates/support/ce_*.png
+/templates/support/face_*.png
